@@ -40,8 +40,12 @@ async function exercise(win) {
   article.setField('title', 'Nanometre-scale thermometry in a living cell');
   article.setCreators([{ creatorType: 'author', firstName: 'G.', lastName: 'Kucsko' }]);
   article.setField('DOI', '10.1038/nature12373');
-  const originalExtra = 'Citation Count: 208\nCitation Updated: 2026-01-01\nPrivate note';
-  article.setField('extra', originalExtra);
+  const paneFields = {
+    prefix: 'Citation Count: 208\nCitation Source: Crossref\nCitation Updated: 2026-01-01\n',
+    suffix: '\nCitation Key: Example\nPrivate note',
+    fromPane: true,
+  };
+  article.setField('extra', paneFields.prefix + 'Citation Key: Example\nPrivate note');
   await article.saveTx();
   const modified = article.getField('dateModified');
   await win.ZoteroPane.selectItem(article.id);
@@ -62,14 +66,14 @@ async function exercise(win) {
   info.button = button.getBoundingClientRect().toJSON();
   for (let i = 0; i < 68 && !section.querySelector('[data-source]'); i++) await pause(250);
   info.beforeColumn = section.querySelector('.zam-pane')?.textContent;
-  const checkExtra = async (work, prefix = '', fromPane = false) => {
+  const checkExtra = async (work, { prefix = '', suffix = '', fromPane = false } = {}) => {
     for (let i = 0; i < 40; i++) {
       const extra = work.getField('extra');
       const score = String(Number(col.dataProvider(work)));
       const stamp = extra.match(/^Altmetric Updated: (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)$/m)?.[1];
       if (
         stamp &&
-        extra === prefix + 'Altmetric: ' + score + '\nAltmetric Updated: ' + stamp &&
+        extra === prefix + 'Altmetric: ' + score + '\nAltmetric Updated: ' + stamp + suffix &&
         (!fromPane ||
           (section.querySelector('.zam-updated')?.textContent.endsWith(stamp) &&
             section
@@ -83,13 +87,14 @@ async function exercise(win) {
     }
     throw Error('Inconsistent Extra for test item ' + work.id + ': ' + work.getField('extra'));
   };
-  info.paneExtra = await checkExtra(article, originalExtra + '\n', true);
+  info.paneExtra = await checkExtra(article, paneFields);
   const article2 = new Zotero.Item('journalArticle');
   article2.setField(
     'title',
     'Skin Blood Perfusion and Oxygenation Colour Affect Perceived Human Health'
   );
   article2.setField('DOI', '10.1371/journal.pone.0005083');
+  article2.setField('extra', 'Private note\nAltmetric: 0\nAltmetric Updated: 2024-10-01');
   article2.setCreators([{ creatorType: 'author', firstName: 'Ian D.', lastName: 'Stephen' }]);
   await article2.saveTx({ skipSelect: true });
   const article3 = new Zotero.Item('journalArticle');
@@ -218,7 +223,7 @@ async function exercise(win) {
     doc.querySelector('[data-zam-item="' + article.id + '"]')?.textContent === String(info.score),
     'Wrong cell'
   );
-  info.columnExtra = await checkExtra(article2);
+  info.columnExtra = await checkExtra(article2, { suffix: '\nPrivate note' });
   await checkExtra(article3);
   check(article.getField('extra') === info.paneExtra, 'Cache hit changed the update time');
   check(article.getField('dateModified') === modified, 'Sync changed the item modification date');
@@ -279,7 +284,7 @@ async function exercise(win) {
     !section.querySelector('.zam-refresh').disabled && section.querySelector('[data-source]'),
     'Refresh did not finish'
   );
-  info.refreshedExtra = await checkExtra(article, originalExtra + '\n', true);
+  info.refreshedExtra = await checkExtra(article, paneFields);
   check(info.refreshedExtra !== info.paneExtra, 'Refresh did not update the stored timestamp');
   await win.ZoteroPane.selectItem(blank.id);
   await pause(600);
@@ -290,8 +295,11 @@ async function exercise(win) {
   await blank.saveTx();
   await pause(500);
   check(section.querySelector('[data-source="news"]'), 'Identifier edit was not detected');
-  info.cacheExtra = await checkExtra(blank, '', true);
-  check(info.refreshedExtra.endsWith(info.cacheExtra), 'Identical DOIs should share one result');
+  info.cacheExtra = await checkExtra(blank, { fromPane: true });
+  check(
+    info.refreshedExtra === paneFields.prefix + info.cacheExtra + paneFields.suffix,
+    'Identical DOIs should share one result'
+  );
   const { AddonManager } = ChromeUtils.importESModule(
     'resource://gre/modules/AddonManager.sys.mjs'
   );

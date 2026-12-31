@@ -13,6 +13,8 @@ export function updatedAt(time) {
 const scoreField = /^\s*Altmetric\s*[:：]\s*\d*\s*$/i;
 const updatedField =
   /^\s*Altmetric\s+Updated\s*[:：]\s*(\d{4}-\d\d-\d\d(?: \d\d:\d\d:\d\d)?)?\s*$/i;
+// Only group the summary from Citation Counts Plus. Citation Key is unrelated.
+const citationField = /^\s*Citation\s+(?:Count|Source|Updated)\s*[:：]/i;
 
 export function mergeExtra(extra, record) {
   if (
@@ -27,20 +29,21 @@ export function mergeExtra(extra, record) {
 
   const stamp = updatedAt(record.time);
   const eol = extra.includes('\r\n') ? '\r\n' : '\n';
-  const lines = [];
-  let at;
+  const citations = [];
+  const other = [];
   for (const line of extra ? extra.split(/\r?\n/) : []) {
     const saved = line.match(updatedField);
     if (!saved && !scoreField.test(line)) {
-      lines.push(line);
+      if (citationField.test(line)) citations.push(line);
+      else other.push(line);
       continue;
     }
     // A sync from another computer may already have saved a newer result.
     if (saved?.[1] && saved[1] > stamp) return extra;
-    at ??= lines.length;
   }
-  lines.splice(at ?? lines.length, 0, 'Altmetric: ' + record.score, 'Altmetric Updated: ' + stamp);
-  return lines.join(eol);
+  return [...citations, 'Altmetric: ' + record.score, 'Altmetric Updated: ' + stamp, ...other].join(
+    eol
+  );
 }
 
 // Save outside Zotero's render/notifier stack. A render can happen many

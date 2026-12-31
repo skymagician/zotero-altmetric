@@ -35,16 +35,20 @@ The score comes from Altmetric. News outlets, policy sources, X users and Mendel
 
 ## Scores in Extra
 
-When the Altmetric pane or the score column loads a score, the plugin saves two lines in the item's **Extra** field. These example values show the score and local time of the last successful lookup.
+When the Altmetric pane or the score column loads a score, the plugin saves the score and the local time of the last successful lookup in **Extra**. Existing citation counts, sources and dates come first, followed by the two Altmetric lines. If there are no citation statistics, Altmetric comes first. All other fields and notes keep their relative order.
 
 ```text
+Citation Count: 208
+Citation Source: Crossref
+Citation Updated: 2026-01-01
 Altmetric: 239
 Altmetric Updated: 2026-01-04 09:08:07
+Citation Key: Example
 ```
 
 The pane displays the same score and timestamp. A cache hit reuses the original time. A successful refresh updates the existing lines even when the score stays the same. A failed lookup or missing score leaves the last saved values in place. An actual zero is saved as `0`.
 
-The plugin preserves other Extra fields and notes. It writes to the parent item for attachments and skips read-only items, deleted items and feeds. **Scrolling through a visible score column can update Extra** on the items it loads. These changes sync with your Zotero library. The plugin does not scan the entire library to populate Extra.
+For attachments, the plugin writes to the parent item. It skips read-only items, deleted items and feeds. **Scrolling through a visible score column can update Extra** on the items it loads. These changes sync with your Zotero library. The plugin does not scan the entire library to populate Extra.
 
 ## Data and privacy
 

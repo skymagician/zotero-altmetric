@@ -38,6 +38,44 @@ test('Extra uses the panel timestamp, keeps zero, and replaces only its two valu
   assert.equal(mergeExtra(pair, { ...result, time: time + 1000 }), pair.replace('08:07', '08:08'));
 });
 
+test('group citation counts, then both Altmetric lines, then all other lines in their original order', () => {
+  const citations = [
+    'Citation Count: 12',
+    'citation source： Crossref',
+    'Citation Updated: 2025-10-04',
+  ];
+  const other = [
+    'Citation Key: Example',
+    'Author: A',
+    'Author: B',
+    '',
+    'Note about Citation Count: 2',
+    '',
+  ];
+  const before = [
+    other[0],
+    citations[0],
+    other[1],
+    ...pair.split('\n'),
+    ...citations.slice(1),
+    ...other.slice(2),
+  ].join('\r\n');
+  const expected = [...citations, ...pair.split('\n'), ...other].join('\r\n');
+  assert.equal(mergeExtra(before, result), expected);
+  assert.equal(mergeExtra(expected, result), expected);
+  assert.equal(mergeExtra(before, { ...result, time: time - 1000 }), before);
+});
+
+test('move an existing pair on a cache hit, with partial or missing citation data', () => {
+  const rest = 'Original Date: 1995\nCitation Key: Example\nPersonal note';
+  for (const prefix of ['', 'Citation Count: 0\n', 'Citation Count: 8\nCitation Source: CNKI\n']) {
+    const expected = prefix + pair + '\n' + rest;
+    assert.equal(mergeExtra(prefix + rest, result), expected);
+    assert.equal(mergeExtra(prefix + rest + '\n' + pair, result), expected);
+    assert.equal(mergeExtra(expected, result), expected);
+  }
+});
+
 test('missing, failed or invalid data cannot add zeroes or overwrite a good score', () => {
   for (const value of [
     undefined,
@@ -113,7 +151,7 @@ test('writes are serialized, idempotent and merge with the most recent user edit
   await writer.flush();
   assert.equal(
     item.getField('extra'),
-    'Private note\nCitation Count: 12\nAltmetric: 128\nAltmetric Updated: 2026-01-04 09:08:08'
+    'Citation Count: 12\nAltmetric: 128\nAltmetric Updated: 2026-01-04 09:08:08\nPrivate note'
   );
   writer.enqueue(item, ref, { ...result, score: 128, time: time + 1000 });
   await writer.flush();
