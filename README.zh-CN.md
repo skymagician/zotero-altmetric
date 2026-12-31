@@ -47,7 +47,7 @@ Citation Key: Example
 
 两行数据与面板使用同一份分数和时间。读取缓存时沿用原时间。刷新成功后，即使分数不变也会更新原有时间。查询失败或没有分数时保留上次结果，真实的零分会写为 `0`。
 
-选中附件时，插件写入父条目，跳过只读条目、已删除条目和订阅源。**启用分数列后，滚动文献列表也会更新所加载条目的 Extra。** 这些字段会随 Zotero 文库同步，插件不会扫描整个文库来回填分数。
+选中附件时，插件写入父条目，跳过只读条目、已删除条目和订阅源。启用分数列后，滚动时会加载分数，停下后再写入 Extra。Zotero 11 中，保存分数时会保留列表的滚动位置。这些字段会随 Zotero 文库同步，插件不会扫描整个文库来回填分数。
 
 ## 标识符、缓存和隐私
 
@@ -74,6 +74,8 @@ ZAM_LOCALE=en-US npm run test:zotero
 ZAM_LOCALE=en-US ZAM_DARK=1 npm run test:zotero
 ZAM_LOCALE=zh-CN npm run test:zotero
 ```
+
+运行 `ZAM_SCROLL=1 npm run test:zotero` 可用 180 条模拟文献和本地分数缓存检查列表滚动、搜索结果、延迟保存和修改通知。
 
 ### 发布新版
 

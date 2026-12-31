@@ -18,7 +18,14 @@ delete manifest.icons;
 app.id = 'altmetric-driver@test.local';
 manifest.name = 'Altmetric integration test';
 writeFileSync(p+'/driver/manifest.json',JSON.stringify(manifest));
-const driver = readFileSync('tests/zotero/driver.js','utf8').replace('REPLACE_TMP',p);
+let driver = readFileSync('tests/zotero/driver.js','utf8').replace('REPLACE_TMP',p);
+if (process.env.ZAM_SCROLL === '1') {
+  const time = Date.now();
+  const cache = Array.from({length: 180}, (_, i) =>
+    ['doi:10.9999/test' + i, {status: 'ok', score: i + 1, time, counts: {}}]);
+  writeFileSync(p+'/profile/zotero-altmetric-v1.json',JSON.stringify(cache));
+  driver += '\n' + readFileSync('tests/zotero/scroll.js','utf8');
+}
 writeFileSync(p+'/driver/bootstrap.js',driver);
 writeFileSync(p+'/profile/extensions/'+app.id,p+'/driver');
 NODE
@@ -26,6 +33,7 @@ cat > "$P/profile/user.js" <<EOF
 user_pref("extensions.zotero.dataDir", "$P/data");
 user_pref("extensions.zotero.useDataDir", true);
 user_pref("extensions.zotero.automaticScraperUpdates", false);
+user_pref("extensions.zotero.retractions.enabled", false);
 user_pref("extensions.zotero.firstRun2", false);
 user_pref("extensions.zotero.firstRunGuidance", false);
 user_pref("extensions.zotero.sync.autoSync", false);

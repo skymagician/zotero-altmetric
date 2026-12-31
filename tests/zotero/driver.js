@@ -329,7 +329,8 @@ async function startup() {
     )
       return;
     try {
-      await exercise(Zotero.getMainWindow());
+      const run = typeof exerciseScroll === 'function' ? exerciseScroll : exercise;
+      await run(Zotero.getMainWindow());
       await IOUtils.writeUTF8(dir + '/success', 'ok');
     } catch (e) {
       info.error = String(e) + ' ' + e.stack;

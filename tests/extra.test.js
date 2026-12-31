@@ -90,7 +90,7 @@ test('missing, failed or invalid data cannot add zeroes or overwrite a good scor
   }
 });
 
-function setup(t) {
+function setup(t, windows = []) {
   const saves = [],
     errors = [],
     items = new Map();
@@ -98,7 +98,7 @@ function setup(t) {
   const writer = new ExtraWriter({
     Items: items,
     DB: { inTransaction: () => busy },
-    getMainWindows: () => [],
+    getMainWindows: () => windows,
     logError: (e) => errors.push(e),
   });
   writer.schedule = () => {};
@@ -156,8 +156,95 @@ test('writes are serialized, idempotent and merge with the most recent user edit
   writer.enqueue(item, ref, { ...result, score: 128, time: time + 1000 });
   await writer.flush();
   assert.deepEqual(saves, [
-    { id: item.id, options: { skipSelect: true, skipDateModifiedUpdate: true } },
+    {
+      id: item.id,
+      options: {
+        skipSelect: true,
+        skipDateModifiedUpdate: true,
+        notifierData: { altmetricExtra: true },
+      },
+    },
   ]);
+});
+
+function mainWindow(view) {
+  return { ZoteroPane: { itemsView: view }, document: { querySelector: () => null } };
+}
+
+test('wait for scrolling to stop and retain all pending writes', async (t) => {
+  const box = { scrollDirection: 1 };
+  const { make, writer, saves } = setup(t, [mainWindow({ _treebox: box })]);
+  for (const item of [make(), make()]) writer.enqueue(item, identify(item), result);
+  for (const direction of [1, -1]) {
+    box.scrollDirection = direction;
+    await writer.flush();
+    assert.equal(saves.length, 0);
+    assert.equal(writer.pending.size, 2);
+  }
+  box.scrollDirection = 0;
+  await writer.flush();
+  assert.equal(saves.length, 2);
+});
+
+test('only the matching Extra notification uses a row refresh and all views are restored', async (t) => {
+  const events = [];
+  const base = {
+    notify(action, type, ids, data) {
+      events.push([this, action, type, ids, data]);
+    },
+  };
+  const views = ['library', 'search', 'extra'].map((mode) => ({
+    rowProvider: Object.create(base),
+    collectionTreeRows: [{ isSearchMode: () => mode === 'search' || undefined }],
+    getSortFields: () => ['title', mode],
+    _cachedScrollPosition: { id: 42 },
+  }));
+  const { make, writer, errors } = setup(t, views.map(mainWindow));
+  const unexpected = [];
+  const item = make({
+    async saveTx({ notifierData }) {
+      for (const view of views) {
+        const provider = view.rowProvider;
+        const data = { [item.id]: notifierData };
+        provider.notify('modify', 'item', [item.id], {});
+        provider.notify('modify', 'item', [item.id, 99], data);
+        provider.notify('modify', 'item', [99], { 99: notifierData });
+        provider.notify('modify', 'collection', [item.id], data);
+        unexpected.push(...events.splice(0).filter((entry) => entry[1] !== 'modify'));
+        assert.equal(view._cachedScrollPosition.id, 42);
+        provider.notify('modify', 'item', [item.id], data);
+        const [receiver, action, type, ids, extra] = events.shift();
+        assert.equal(receiver, provider);
+        assert.equal(action, view === views[0] ? 'refresh' : 'modify');
+        assert.equal(type, 'item');
+        assert.deepEqual(ids, [item.id]);
+        assert.equal(extra, data);
+        assert.equal(view._cachedScrollPosition, null);
+      }
+    },
+  });
+  writer.enqueue(item, identify(item), result);
+  await writer.flush();
+  assert.deepEqual(errors, []);
+  assert.deepEqual(unexpected, []);
+  for (const view of views) assert.equal(Object.hasOwn(view.rowProvider, 'notify'), false);
+});
+
+test('failed writes restore the original notification handler', async (t) => {
+  const original = () => {};
+  const view = { rowProvider: { notify: original } };
+  const { make, writer, errors } = setup(t, [mainWindow(view)]);
+  const item = make({
+    async saveTx() {
+      assert.notEqual(view.rowProvider.notify, original);
+      throw Error('save failed');
+    },
+  });
+  writer.enqueue(item, identify(item), result);
+  await writer.flush();
+  assert.equal(errors[0].message, 'save failed');
+  assert.equal(view.rowProvider.notify, original);
+  assert.equal(item.getField('extra'), 'Private note');
 });
 
 test('skip read-only, deleted, feed and changed identifiers, and roll back a failed save', async (t) => {

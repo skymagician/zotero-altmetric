@@ -46,6 +46,64 @@ export function mergeExtra(extra, record) {
   );
 }
 
+// Zotero 11 restores the first visible row after a modify notification, losing
+// the pixel offset within that row. Only change how the main list handles our
+// own Extra write. Sync, the item pane and other observers still get "modify".
+function refreshScoreRow(view, id) {
+  const provider = view?.rowProvider;
+  if (typeof provider?.notify !== 'function') return;
+  const notify = provider.notify;
+  const own = Object.hasOwn(provider, 'notify');
+  function onNotify(action, type, ids, data) {
+    if (
+      action === 'modify' &&
+      type === 'item' &&
+      ids.length === 1 &&
+      ids[0] === id &&
+      data?.[id]?.altmetricExtra
+    ) {
+      // ItemTree caches the scroll position just before calling the provider.
+      // Leave the actual scroll offset alone, even if the user is still moving.
+      if ('_cachedScrollPosition' in view) view._cachedScrollPosition = null;
+      const rows = view.collectionTreeRows;
+      if (
+        rows?.length === 1 &&
+        typeof rows[0].isSearchMode === 'function' &&
+        !rows[0].isSearchMode() &&
+        view.getSortFields?.().includes('extra') === false
+      ) {
+        // A regular list needs only a row repaint. Searches and sorts that
+        // depend on Extra still need Zotero's full membership/order update.
+        action = 'refresh';
+      }
+    }
+    return notify.call(this, action, type, ids, data);
+  }
+  provider.notify = onNotify;
+  return () => {
+    if (provider.notify !== onNotify) return;
+    if (own) provider.notify = notify;
+    else delete provider.notify;
+  };
+}
+
+async function saveExtra(zotero, item) {
+  const restore = [];
+  try {
+    for (const win of zotero.getMainWindows()) {
+      const reset = refreshScoreRow(win.ZoteroPane?.itemsView, item.id);
+      if (reset) restore.push(reset);
+    }
+    await item.saveTx({
+      skipSelect: true,
+      skipDateModifiedUpdate: true,
+      notifierData: { altmetricExtra: true },
+    });
+  } finally {
+    for (const reset of restore.reverse()) reset();
+  }
+}
+
 // Save outside Zotero's render/notifier stack. A render can happen many
 // times per item, including as a result of saving Extra itself.
 export class ExtraWriter {
@@ -72,7 +130,7 @@ export class ExtraWriter {
       this.timer = null;
       this.running = this.flush().finally(() => {
         this.running = null;
-        this.schedule(500);
+        this.schedule(250);
       });
     }, delay);
   }
@@ -80,6 +138,14 @@ export class ExtraWriter {
   async flush() {
     for (const [id, job] of [...this.pending]) {
       if (this.stopped || this.zotero.DB.inTransaction()) return;
+      // The windowed list clears its direction after 150 ms without scrolling.
+      // Keep painting scores while scrolling, but let the next flush do the I/O.
+      if (
+        this.zotero
+          .getMainWindows()
+          .some((win) => win.ZoteroPane?.itemsView?._treebox?.scrollDirection)
+      )
+        return;
       if (this.pending.get(id) !== job) continue;
       this.pending.delete(id);
       try {
@@ -102,7 +168,7 @@ export class ExtraWriter {
         }
         item.setField('extra', after);
         try {
-          await item.saveTx({ skipSelect: true, skipDateModifiedUpdate: true });
+          await saveExtra(this.zotero, item);
         } catch (error) {
           if (item.getField('extra') === after) item.setField('extra', before);
           throw error;

@@ -48,7 +48,7 @@ Citation Key: Example
 
 The pane displays the same score and timestamp. A cache hit reuses the original time. A successful refresh updates the existing lines even when the score stays the same. A failed lookup or missing score leaves the last saved values in place. An actual zero is saved as `0`.
 
-For attachments, the plugin writes to the parent item. It skips read-only items, deleted items and feeds. **Scrolling through a visible score column can update Extra** on the items it loads. These changes sync with your Zotero library. The plugin does not scan the entire library to populate Extra.
+For attachments, the plugin writes to the parent item. It skips read-only items, deleted items and feeds. With the score column visible, scores load as you scroll and Extra updates after scrolling stops. On Zotero 11 these saves preserve the scroll position. These changes sync with your Zotero library. The plugin does not scan the entire library to populate Extra.
 
 ## Data and privacy
 
@@ -79,6 +79,8 @@ ZAM_LOCALE=zh-CN npm run test:zotero
 ```
 
 The tests use a temporary profile and library, three public DOIs and an item without an identifier. They check navigation, source links, resizing, tooltips, numeric sorting, direction arrows, Extra field updates, refresh and plugin reload. The test directory contains screenshots and logs.
+
+Run `ZAM_SCROLL=1 npm run test:zotero` to check scroll position, search results, deferred saves and item notifications with 180 synthetic items and a local score cache.
 
 ### Publish a release
 
