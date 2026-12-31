@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Altmetric for Zotero",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "author": "skymagician",
   "homepage_url": "https://github.com/skymagician/zotero-altmetric",
   "description": "See Altmetric Attention Scores, sources and detailed reports in the item pane and library columns.",

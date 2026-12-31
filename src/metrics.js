@@ -67,10 +67,11 @@ export class Metrics {
   stopped = false;
   busy = false;
 
-  constructor(browser, disk, onUpdate) {
+  constructor(browser, disk, onUpdate, extra) {
     this.browser = browser;
     this.disk = disk;
     this.onUpdate = onUpdate;
+    this.extra = extra;
   }
 
   async init() {
@@ -88,13 +89,19 @@ export class Metrics {
     return Date.now() - record.time > ttl[record.status];
   }
 
-  request(ref, active, { priority = false, force = false } = {}) {
-    if (this.stopped || (!force && !this.needsUpdate(ref))) return;
+  request(ref, active, { priority = false, force = false, item } = {}) {
+    if (this.stopped) return;
     let job = this.pending.get(ref.key);
     if (!job) {
-      job = { ref, active: [], priority };
+      if (!force && !this.needsUpdate(ref)) {
+        if (item) this.extra?.enqueue(item, ref, this.get(ref));
+        return;
+      }
+      job = { ref, active: [], priority, items: new Set() };
       this.pending.set(ref.key, job);
     }
+    // Several displayed items may share one identifier and one request.
+    if (item) job.items.add(item);
     job.active.push(active);
     if (priority) job.priority = true;
     this.schedule();
@@ -143,7 +150,7 @@ export class Metrics {
     if (this.stopped) return;
     try {
       const time = Date.now();
-      for (const [i, { ref }] of batch.entries()) {
+      for (const [i, { ref, items }] of batch.entries()) {
         this.pending.delete(ref.key);
         const old = this.get(ref);
         const result = results[i];
@@ -156,6 +163,7 @@ export class Metrics {
             ? { ...old, failedAt: time }
             : { ...result, time }
         );
+        for (const item of items) this.extra?.enqueue(item, ref, this.get(ref));
       }
       if (results.every((r) => r.status === 'error')) this.next = time + 10000;
       while (this.records.size > maxRecords) this.records.delete(this.records.keys().next().value);
@@ -172,6 +180,6 @@ export class Metrics {
     clearTimeout(this.timer);
     this.browser.close();
     this.pending.clear();
-    await this.disk.flush(this.records);
+    await Promise.all([this.disk.flush(this.records), this.extra?.stop()]);
   }
 }

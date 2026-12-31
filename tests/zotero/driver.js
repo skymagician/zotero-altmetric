@@ -40,8 +40,10 @@ async function exercise(win) {
   article.setField('title', 'Nanometre-scale thermometry in a living cell');
   article.setCreators([{ creatorType: 'author', firstName: 'G.', lastName: 'Kucsko' }]);
   article.setField('DOI', '10.1038/nature12373');
-  article.setField('extra', 'Private note');
+  const originalExtra = 'Citation Count: 208\nCitation Updated: 2026-01-01\nPrivate note';
+  article.setField('extra', originalExtra);
   await article.saveTx();
+  const modified = article.getField('dateModified');
   await win.ZoteroPane.selectItem(article.id);
   await pause(600);
   const section = doc.querySelector('item-pane-custom-section[data-pane*="altmetric"]');
@@ -60,6 +62,28 @@ async function exercise(win) {
   info.button = button.getBoundingClientRect().toJSON();
   for (let i = 0; i < 68 && !section.querySelector('[data-source]'); i++) await pause(250);
   info.beforeColumn = section.querySelector('.zam-pane')?.textContent;
+  const checkExtra = async (work, prefix = '', fromPane = false) => {
+    for (let i = 0; i < 40; i++) {
+      const extra = work.getField('extra');
+      const score = String(Number(col.dataProvider(work)));
+      const stamp = extra.match(/^Altmetric Updated: (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)$/m)?.[1];
+      if (
+        stamp &&
+        extra === prefix + 'Altmetric: ' + score + '\nAltmetric Updated: ' + stamp &&
+        (!fromPane ||
+          (section.querySelector('.zam-updated')?.textContent.endsWith(stamp) &&
+            section
+              .querySelector('.zam-badge')
+              ?.getAttribute('aria-label')
+              ?.endsWith(' ' + score)))
+      ) {
+        return extra;
+      }
+      await pause(100);
+    }
+    throw Error('Inconsistent Extra for test item ' + work.id + ': ' + work.getField('extra'));
+  };
+  info.paneExtra = await checkExtra(article, originalExtra + '\n', true);
   const article2 = new Zotero.Item('journalArticle');
   article2.setField(
     'title',
@@ -194,7 +218,10 @@ async function exercise(win) {
     doc.querySelector('[data-zam-item="' + article.id + '"]')?.textContent === String(info.score),
     'Wrong cell'
   );
-  check(article.getField('extra') === 'Private note', 'Extra modified');
+  info.columnExtra = await checkExtra(article2);
+  await checkExtra(article3);
+  check(article.getField('extra') === info.paneExtra, 'Cache hit changed the update time');
+  check(article.getField('dateModified') === modified, 'Sync changed the item modification date');
   check(await IOUtils.exists(dir + '/profile/zotero-altmetric-v1.json'), 'Missing cache');
   const blank = new Zotero.Item('journalArticle');
   blank.setField('title', 'Test without identifier');
@@ -252,14 +279,19 @@ async function exercise(win) {
     !section.querySelector('.zam-refresh').disabled && section.querySelector('[data-source]'),
     'Refresh did not finish'
   );
+  info.refreshedExtra = await checkExtra(article, originalExtra + '\n', true);
+  check(info.refreshedExtra !== info.paneExtra, 'Refresh did not update the stored timestamp');
   await win.ZoteroPane.selectItem(blank.id);
   await pause(600);
   info.missing = section.querySelector('.zam-pane')?.textContent;
   check(info.missing?.includes('DOI') && !section.querySelector('a'), 'Stale data after switching');
+  check(!blank.getField('extra'), 'Wrote fields for a missing identifier');
   blank.setField('DOI', article.getField('DOI'));
   await blank.saveTx();
   await pause(500);
   check(section.querySelector('[data-source="news"]'), 'Identifier edit was not detected');
+  info.cacheExtra = await checkExtra(blank, '', true);
+  check(info.refreshedExtra.endsWith(info.cacheExtra), 'Identical DOIs should share one result');
   const { AddonManager } = ChromeUtils.importESModule(
     'resource://gre/modules/AddonManager.sys.mjs'
   );

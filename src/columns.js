@@ -77,7 +77,7 @@ export function columns(pluginID, ui, metrics) {
       if (ref) {
         paint(cell, metrics.get(ref), name);
         cell.dataset.zamItem = String(item.id);
-        metrics.request(ref, () => cell.isConnected);
+        metrics.request(ref, () => cell.isConnected, { item: name === 'score' ? item : null });
       } else if (data?.trim()) cell.textContent = String(Number(data));
       return cell;
     },

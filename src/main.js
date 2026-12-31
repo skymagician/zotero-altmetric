@@ -1,5 +1,6 @@
 import { BadgeBrowser } from './badge.js';
 import { ProfileCache, Metrics } from './metrics.js';
+import { ExtraWriter } from './extra.js';
 import { labels } from './labels.js';
 import { paneController } from './pane.js';
 import { columns, updateRows } from './columns.js';
@@ -31,10 +32,15 @@ export function setupWindow(window) {
 export async function start({ id, rootURI }) {
   const ui = labels(Zotero.locale);
   for (const win of Zotero.getMainWindows()) setupWindow(win);
-  metrics = new Metrics(new BadgeBrowser(), new ProfileCache(), (updated) => {
-    pane.update(updated);
-    updateRows(updated);
-  });
+  metrics = new Metrics(
+    new BadgeBrowser(),
+    new ProfileCache(),
+    (updated) => {
+      pane.update(updated);
+      updateRows(updated);
+    },
+    new ExtraWriter(Zotero)
+  );
   await metrics.init();
   pane = paneController(ui, metrics);
   try {

@@ -1,5 +1,6 @@
 import { badgeImage } from './badge.js';
 import { identify, detailsLink } from './identifiers.js';
+import { updatedAt } from './extra.js';
 import css from './pane.css';
 
 function workOf(item) {
@@ -89,18 +90,10 @@ function draw(state, ui, metrics) {
   link(box, 'article', ref.label + '  ' + ref.value + ' ↗', ref.article);
   if (ok && record.failedAt) append(box, 'div', 'message', ui.stale);
   const footer = append(box, 'div', 'footer');
-  const stamp = append(footer, 'span');
+  const stamp = append(footer, 'span', 'updated');
   if (record && record.status !== 'error') {
-    const date = new Date(record.time);
-    stamp.textContent =
-      ui.updated +
-      date.toLocaleString(Zotero.locale, {
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-    stamp.title = date.toLocaleString(Zotero.locale);
+    stamp.textContent = ui.updated + updatedAt(record.time);
+    stamp.title = new Date(record.time).toLocaleString(Zotero.locale);
   }
   const refresh = append(
     footer,
@@ -133,9 +126,12 @@ export function paneController(ui, metrics) {
       const first = !state.activated;
       state.activated = true;
       if (!ref) return;
-      if (force || metrics.needsUpdate(ref)) {
-        metrics.request(ref, () => state.ref === ref && state.active(), { priority: true, force });
-      } else if (!first) return;
+      metrics.request(ref, () => state.ref === ref && state.active(), {
+        priority: true,
+        force,
+        item: work,
+      });
+      if (!first && !metrics.pending.has(ref.key)) return;
       draw(state, ui, metrics);
     };
     state.syncIdentifier = () => {

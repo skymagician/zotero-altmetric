@@ -11,7 +11,7 @@ See the **Altmetric Attention Score** for a paper in your Zotero library. Sort p
 
 ## Install and update
 
-The plugin supports Zotero 10 and 11, with English and Simplified Chinese interfaces and light and dark themes. Tested on macOS with Zotero 11.0.1-beta.1.
+The plugin supports Zotero 10 and 11, with English and Simplified Chinese interfaces and light and dark themes. Tested on macOS with Zotero 11.0.1-beta.2.
 
 1. Download [zotero-altmetric.xpi](https://github.com/skymagician/zotero-altmetric/releases/latest/download/zotero-altmetric.xpi).
 2. In Zotero, open **Tools → Plugins**. Drag the XPI into the Plugins Manager, or use the gear menu and choose **Install Plugin From File…**.
@@ -33,11 +33,24 @@ Click the badge or **View full report** in the item pane to open Altmetric. Link
 
 The score comes from Altmetric. News outlets, policy sources, X users and Mendeley readers count different things. Adding these counts together will not reproduce the score.
 
+## Scores in Extra
+
+When the Altmetric pane or the score column loads a score, the plugin saves two lines in the item's **Extra** field. These example values show the score and local time of the last successful lookup.
+
+```text
+Altmetric: 239
+Altmetric Updated: 2026-01-04 09:08:07
+```
+
+The pane displays the same score and timestamp. A cache hit reuses the original time. A successful refresh updates the existing lines even when the score stays the same. A failed lookup or missing score leaves the last saved values in place. An actual zero is saved as `0`.
+
+The plugin preserves other Extra fields and notes. It writes to the parent item for attachments and skips read-only items, deleted items and feeds. **Scrolling through a visible score column can update Extra** on the items it loads. These changes sync with your Zotero library. The plugin does not scan the entire library to populate Extra.
+
 ## Data and privacy
 
 The plugin looks for a DOI, PMID, arXiv ID or whole-book ISBN, in that order. It checks item fields, identifier lines in Extra and supported URLs. Use a full DOI for items with a short DOI. Book chapters skip ISBN lookup to avoid showing the score of the entire book.
 
-The plugin loads the [Altmetric badge](https://docs.altmetric.com/badges/getting-started/) in an isolated Zotero browser and reads the figures it displays. No API key is required. Altmetric receives the selected identifier and standard web request information. The plugin does not upload titles, notes, attachments or the contents of Extra, and it leaves your library metadata unchanged. Availability depends on Altmetric's coverage and badge service.
+The plugin loads the [Altmetric badge](https://docs.altmetric.com/badges/getting-started/) in an isolated Zotero browser and reads the figures it displays. No API key is required. Altmetric receives the selected identifier and standard web request information. The plugin does not send titles, notes, attachments or the full contents of Extra to Altmetric. Availability depends on Altmetric's coverage and badge service.
 
 Visible columns and the open item pane trigger lookups on demand. The pane takes priority. Each batch contains up to five identifiers, with at least 2.2 seconds between batch starts. Sorting does not trigger a library-wide lookup.
 
@@ -61,7 +74,7 @@ ZAM_LOCALE=en-US ZAM_DARK=1 npm run test:zotero
 ZAM_LOCALE=zh-CN npm run test:zotero
 ```
 
-The tests use a temporary profile and library, three public DOIs and an item without an identifier. They check navigation, source links, resizing, tooltips, numeric sorting, direction arrows, refresh and plugin reload. The test directory contains screenshots and logs.
+The tests use a temporary profile and library, three public DOIs and an item without an identifier. They check navigation, source links, resizing, tooltips, numeric sorting, direction arrows, Extra field updates, refresh and plugin reload. The test directory contains screenshots and logs.
 
 ### Publish a release
 
