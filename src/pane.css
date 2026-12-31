@@ -1,0 +1,122 @@
+.zam-pane {
+  --zam-link: var(--accent-blue, #1764b5);
+  --zam-subtle: var(--fill-secondary, GrayText);
+  --zam-line: color-mix(in srgb, currentColor 13%, transparent);
+  --zam-hover: color-mix(in srgb, currentColor 6%, transparent);
+  display: block;
+  min-width: 0;
+  padding: 3px 0 2px;
+  line-height: 1.5;
+  user-select: text;
+}
+.zam-pane a,
+.zam-pane button {
+  color: var(--zam-link);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  border-radius: 4px;
+}
+.zam-pane a:hover,
+.zam-pane button:hover {
+  text-decoration: underline;
+}
+.zam-pane :is(a, button):focus-visible {
+  outline: 2px solid var(--zam-link);
+  outline-offset: 1px;
+}
+.zam-pane .zam-top {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin: 0 0 10px;
+}
+.zam-pane .zam-badge {
+  display: grid;
+  flex: none;
+  place-content: center;
+  border-radius: 50%;
+  width: 64px;
+  height: 64px;
+  background: #fff;
+  color: #1c2735;
+  font-size: 1.35em;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.zam-pane .zam-badge img {
+  display: block;
+  width: 64px;
+  height: 64px;
+}
+.zam-pane .zam-name {
+  font-weight: 600;
+  margin-bottom: 3px;
+}
+.zam-pane .zam-article {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: 0.93em;
+  margin: 8px 0 0;
+}
+.zam-pane .zam-row {
+  display: grid;
+  grid-template-columns: 8px 1fr auto;
+  align-items: center;
+  column-gap: 9px;
+  min-height: 25px;
+  padding: 1px 5px;
+  color: inherit;
+}
+.zam-pane a.zam-row:hover {
+  background: var(--zam-hover);
+  text-decoration: none;
+  color: var(--zam-link);
+}
+.zam-pane .zam-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.zam-pane .zam-number {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.zam-pane .zam-group {
+  border-top: 1px solid var(--zam-line);
+  padding: 5px 0;
+}
+.zam-pane .zam-footer {
+  border-top: 1px solid var(--zam-line);
+  padding-top: 7px;
+  margin-top: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  color: var(--zam-subtle);
+  font-size: 0.92em;
+}
+.zam-pane .zam-refresh {
+  appearance: none;
+  border: 0;
+  background: none;
+  margin: 0;
+  padding: 2px 5px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.zam-pane .zam-refresh:disabled {
+  color: var(--zam-subtle);
+  cursor: default;
+}
+.zam-pane .zam-message {
+  color: var(--zam-subtle);
+  margin: 3px 0 6px;
+}
+@media (prefers-color-scheme: dark) {
+  .zam-pane {
+    --zam-link: #80bdff;
+  }
+}

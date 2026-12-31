@@ -1,0 +1,20 @@
+{
+  "name": "zotero-altmetric",
+  "private": true,
+  "version": "0.1.2",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.js",
+    "release:prepare": "npm test && npm run build && node scripts/release.js",
+    "test": "node --test tests/*.test.js",
+    "test:zotero": "npm run build && bash tests/zotero/run.sh"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "linkedom": "^0.18.15",
+    "prettier": "^3.10.3"
+  }
+}
