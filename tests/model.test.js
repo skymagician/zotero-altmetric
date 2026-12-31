@@ -129,6 +129,25 @@ test('column registration and sorting do not start requests', () => {
   }
 });
 
+test('the score column is a resizable icon with a hollow logo and a text label', () => {
+  const url = 'data:image/png;base64,AA==';
+  const [score, ...sources] = columns('test', labels('zh-CN'), {}, url);
+  const { document } = parseHTML(score.htmlLabel);
+  const img = document.querySelector('img');
+  assert.equal(score.label, 'Altmetric');
+  assert.equal(score.dataKey, 'zam-score');
+  assert.equal(score.iconPath, url);
+  assert.equal(score.width, '32');
+  assert.equal(score.minWidth, 26);
+  assert.ok(!score.fixedWidth);
+  assert.equal(img.getAttribute('src'), url);
+  assert.equal(img.alt, score.label);
+  assert.equal(img.closest('[title]').title, score.label);
+  assert.match(img.style.filter, /grayscale\(1\)/);
+  assert.match(img.style.maskImage, /radial-gradient/);
+  assert.ok(sources.every((source) => !source.htmlLabel && !source.iconPath));
+});
+
 test('all library cells display only numbers and leave unknown counts blank', () => {
   const { document } = parseHTML('<html></html>');
   const item = { id: 1, ...work({ DOI: '10.1038/nature12373' }) };

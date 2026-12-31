@@ -3,6 +3,7 @@ import { ProfileCache, Metrics } from './metrics.js';
 import { labels } from './labels.js';
 import { paneController } from './pane.js';
 import { columns, updateRows } from './columns.js';
+import logo from '../icons/altmetric.png';
 
 let metrics, pane, sectionID, observer;
 const keys = [];
@@ -24,7 +25,7 @@ export async function start({ id, rootURI }) {
     sectionID = Zotero.ItemPaneManager.registerSection(pane.options(id, rootURI));
     if (!sectionID) throw Error('Cannot register Altmetric section');
     observer = Zotero.Notifier.registerObserver(pane, ['item'], 'zotero-altmetric');
-    for (const option of columns(id, ui, metrics)) {
+    for (const option of columns(id, ui, metrics, logo)) {
       const key = Zotero.ItemTreeManager.registerColumn(option);
       if (!key) throw Error('Cannot register ' + option.label);
       keys.push(key);

@@ -91,7 +91,84 @@ async function exercise(win) {
   info.donut = section.querySelector('.zam-badge img')?.naturalWidth;
   info.score = Number(col.dataProvider(article));
   info.cell = doc.querySelector('[data-zam-item]')?.outerHTML;
+  const header = () =>
+    doc.querySelector('.virtualized-table-header .cell.' + win.CSS.escape(col.dataKey));
+  const mouse = (type, x, y, buttons = 0) =>
+    win.synthesizeMouseEvent(type, x, y, {
+      button: 0,
+      buttons,
+      inputSource: win.MouseEvent.MOZ_SOURCE_MOUSE,
+      clickCount: 1,
+    });
+  const logo = header()?.querySelector('img[alt="Altmetric"]');
+  if (logo) {
+    const rect = logo.getBoundingClientRect();
+    const x = rect.x + rect.width / 2;
+    const y = rect.y + rect.height / 2;
+    const target = doc.elementFromPoint(x, y);
+    const tooltip = doc.getElementById(target.closest('[tooltip]').getAttribute('tooltip'));
+    // The background test window doesn't start macOS's hover timer. Pass
+    // the actual hit event to Zotero's own tooltip and check its label.
+    target.addEventListener(
+      'mousemove',
+      (event) => {
+        tooltip.openPopup(target, 'after_start', 0, 0, false, false, event);
+      },
+      { once: true }
+    );
+    mouse('mousemove', x, y);
+    await pause(200);
+    info.header = {
+      width: header().getBoundingClientRect().width,
+      size: rect.width,
+      loaded: logo.naturalWidth,
+      filter: win.getComputedStyle(logo).filter,
+      mask: win.getComputedStyle(logo).maskImage,
+      title: target.closest('[title]')?.title,
+      tooltip: tooltip?.getAttribute('label'),
+      text: header().textContent.trim(),
+    };
+    tooltip.hidePopup();
+    mouse('mousemove', 5, 5);
+  }
   await screenshot(win);
+  check(
+    info.header?.size === 16 &&
+      info.header.width === 32 &&
+      info.header.loaded > 0 &&
+      info.header.text === '' &&
+      info.header.filter.includes('grayscale(1)') &&
+      info.header.mask.includes('radial-gradient') &&
+      header().classList.contains('cell-icon') &&
+      info.header.title === 'Altmetric' &&
+      info.header.tooltip === 'Altmetric',
+    'Expected a compact, hollow grayscale score header with an Altmetric tooltip'
+  );
+  // Drag the left handle beyond the minimum, then widen it again.
+  const drag = async (delta) => {
+    const rect = header().querySelector('.resizer').getBoundingClientRect();
+    const x = rect.x + rect.width / 2;
+    const y = rect.y + rect.height / 2;
+    mouse('mousemove', x, y);
+    mouse('mousedown', x, y, 1);
+    await pause(100);
+    mouse('mousemove', x + delta / 2, y, 1);
+    await pause(60);
+    mouse('mousemove', x + delta, y, 1);
+    mouse('mouseup', x + delta, y);
+    await pause(100);
+    return header().getBoundingClientRect().width;
+  };
+  info.narrow = await drag(50);
+  const cell = doc.querySelector('[data-zam-item]');
+  check(
+    info.narrow === 26 &&
+      cell.getBoundingClientRect().width === info.narrow &&
+      cell.scrollWidth <= cell.clientWidth,
+    'Three digits should fit at the minimum column width'
+  );
+  info.widened = await drag(-14);
+  check(info.widened > info.narrow, 'Could not widen the icon column');
   check(info.donut > 0, 'Missing badge in the item pane');
   check(
     [...doc.querySelectorAll('[data-zam-item]')].every(
@@ -129,6 +206,7 @@ async function exercise(win) {
   sort();
   await pause(600);
   info.order1 = sorted();
+  check(header()?.querySelector('.label')?.title === 'Altmetric', 'Lost icon title after sorting');
   sort();
   await pause(600);
   info.order2 = sorted();

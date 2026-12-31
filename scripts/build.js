@@ -30,7 +30,7 @@ await build({
   format: 'iife',
   globalName: 'Altmetric',
   target: 'firefox140',
-  loader: { '.css': 'text' },
+  loader: { '.css': 'text', '.png': 'dataurl' },
   outfile: 'build/bootstrap.js',
   footer: { js: readFileSync('bootstrap.js', 'utf8') },
 });

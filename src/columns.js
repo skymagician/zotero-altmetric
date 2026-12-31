@@ -12,7 +12,13 @@ export function sortKey(record, name) {
   return value === null ? '' : String(value).padStart(16, '0');
 }
 
-export function columns(pluginID, ui, metrics) {
+export function columns(pluginID, ui, metrics, logo) {
+  // iconPath opts into Zotero's native icon padding and title. htmlLabel
+  // styles only the header, leaving the full-color pane icon untouched.
+  const scoreHeader = `<img xmlns="http://www.w3.org/1999/xhtml" src="${logo}"
+    alt="Altmetric" title="Altmetric" width="16" height="16" draggable="false"
+    style="display:block;filter:grayscale(1) contrast(.35) brightness(1.16);opacity:.9;
+      mask-image:radial-gradient(circle closest-side,transparent 69%,black 78%)" />`;
   function paint(cell, record, name) {
     const n = metric(record, name);
     cell.textContent = n === null ? '' : String(n);
@@ -29,8 +35,9 @@ export function columns(pluginID, ui, metrics) {
     pluginID,
     label,
     dataKey: 'zam-' + name,
-    width: name === 'score' ? '100' : '144',
-    minWidth: 52,
+    ...(name === 'score'
+      ? { iconPath: logo, htmlLabel: scoreHeader, width: '32', minWidth: 26 }
+      : { width: '144', minWidth: 52 }),
     flex: 0,
     staticWidth: true,
     hidden: true,
@@ -45,6 +52,10 @@ export function columns(pluginID, ui, metrics) {
       const cell = doc.createElementNS('http://www.w3.org/1999/xhtml', 'span');
       cell.className = 'cell ' + column.className;
       cell.style.fontVariantNumeric = 'tabular-nums';
+      if (name === 'score') {
+        cell.style.textAlign = 'center';
+        cell.style.paddingInline = '0';
+      }
       const item = doc.defaultView.ZoteroPane?.itemsView?.getRow(index)?.ref;
       const ref = identify(item);
       if (ref) {
