@@ -10,7 +10,7 @@ function check(value, msg) {
   if (!value) throw Error(msg);
 }
 
-async function screenshot(win) {
+async function screenshot(win, name = 'preview') {
   try {
     const img = await win.browsingContext.currentWindowGlobal.drawSnapshot(null, 1.5, 'white');
     const canvas = win.document.createElementNS('http://www.w3.org/1999/xhtml', 'canvas');
@@ -18,7 +18,7 @@ async function screenshot(win) {
     canvas.height = img.height;
     canvas.getContext('2d').drawImage(img, 0, 0);
     const blob = await new Promise((r) => canvas.toBlob(r));
-    await IOUtils.write(dir + '/preview.png', new Uint8Array(await blob.arrayBuffer()));
+    await IOUtils.write(dir + '/' + name + '.png', new Uint8Array(await blob.arrayBuffer()));
     img.close();
   } catch (e) {
     info.screenshotError = String(e);
@@ -100,8 +100,9 @@ async function exercise(win) {
       inputSource: win.MouseEvent.MOZ_SOURCE_MOUSE,
       clickCount: 1,
     });
-  const logo = header()?.querySelector('img[alt="Altmetric"]');
+  const logo = header()?.querySelector('.zam-score-header');
   if (logo) {
+    const ring = win.getComputedStyle(logo, '::before');
     const rect = logo.getBoundingClientRect();
     const x = rect.x + rect.width / 2;
     const y = rect.y + rect.height / 2;
@@ -120,10 +121,9 @@ async function exercise(win) {
     await pause(200);
     info.header = {
       width: header().getBoundingClientRect().width,
-      size: rect.width,
-      loaded: logo.naturalWidth,
-      filter: win.getComputedStyle(logo).filter,
-      mask: win.getComputedStyle(logo).maskImage,
+      size: ring.width,
+      radius: ring.borderTopLeftRadius,
+      stroke: ring.borderTopWidth,
       title: target.closest('[title]')?.title,
       tooltip: tooltip?.getAttribute('label'),
       text: header().textContent.trim(),
@@ -133,16 +133,15 @@ async function exercise(win) {
   }
   await screenshot(win);
   check(
-    info.header?.size === 16 &&
+    info.header?.size === '14px' &&
       info.header.width === 32 &&
-      info.header.loaded > 0 &&
+      info.header.radius === '50%' &&
+      info.header.stroke === '1px' &&
       info.header.text === '' &&
-      info.header.filter.includes('grayscale(1)') &&
-      info.header.mask.includes('radial-gradient') &&
-      header().classList.contains('cell-icon') &&
+      !header().querySelector('.sort-indicator') &&
       info.header.title === 'Altmetric' &&
       info.header.tooltip === 'Altmetric',
-    'Expected a compact, hollow grayscale score header with an Altmetric tooltip'
+    'Expected a thin circle and an Altmetric tooltip'
   );
   // Drag the left handle beyond the minimum, then widen it again.
   const drag = async (delta) => {
@@ -159,7 +158,7 @@ async function exercise(win) {
     await pause(100);
     return header().getBoundingClientRect().width;
   };
-  info.narrow = await drag(50);
+  info.narrow = await drag(12);
   const cell = doc.querySelector('[data-zam-item]');
   check(
     info.narrow === 26 &&
@@ -167,8 +166,6 @@ async function exercise(win) {
       cell.scrollWidth <= cell.clientWidth,
     'Three digits should fit at the minimum column width'
   );
-  info.widened = await drag(-14);
-  check(info.widened > info.narrow, 'Could not widen the icon column');
   check(info.donut > 0, 'Missing badge in the item pane');
   check(
     [...doc.querySelectorAll('[data-zam-item]')].every(
@@ -199,24 +196,54 @@ async function exercise(win) {
   );
   check(article.getField('extra') === 'Private note', 'Extra modified');
   check(await IOUtils.exists(dir + '/profile/zotero-altmetric-v1.json'), 'Missing cache');
-  const sorted = () =>
-    [...doc.querySelectorAll('[data-zam-item]')].map((c) => Number(c.textContent));
-  const sort = () =>
-    view.toggleSort(view._getColumns().findIndex((c) => c.dataKey === col.dataKey));
-  sort();
-  await pause(600);
-  info.order1 = sorted();
-  check(header()?.querySelector('.label')?.title === 'Altmetric', 'Lost icon title after sorting');
-  sort();
-  await pause(600);
-  info.order2 = sorted();
+  const blank = new Zotero.Item('journalArticle');
+  blank.setField('title', 'Test without identifier');
+  await blank.saveTx({ skipSelect: true });
+  await pause(300);
+  const clickHeader = async (el) => {
+    const rect = el.getBoundingClientRect();
+    const x = rect.x + rect.width / 2;
+    const y = rect.y + rect.height / 2;
+    mouse('mousemove', x, y);
+    mouse('mousedown', x, y, 1);
+    mouse('mouseup', x, y);
+    mouse('mousemove', 5, 5);
+    await pause(600);
+  };
+  const sort = async (direction) => {
+    await clickHeader(header().querySelector('.zam-score-header'));
+    const arrow = header().querySelector('.sort-indicator');
+    const box = header().getBoundingClientRect();
+    const rect = arrow?.getBoundingClientRect();
+    const circle = header().querySelector('.zam-score-header');
+    const values = [...doc.querySelectorAll('.row > .cell.' + win.CSS.escape(col.dataKey))].map(
+      (c) => (c.textContent === '' ? null : Number(c.textContent))
+    );
+    info[direction] = { values, arrow: arrow?.className, width: box.width, arrowSize: rect?.width };
+    await screenshot(win, direction);
+    check(arrow?.classList.contains(direction), 'Missing native ' + direction + ' arrow');
+    check(
+      rect.width > 0 &&
+        rect.left >= box.left &&
+        rect.right <= box.right &&
+        circle.getBoundingClientRect().width >= 14,
+      'Sort arrow or circle clipped'
+    );
+    check(circle.title === 'Altmetric', 'Lost tooltip after sorting');
+    check(values.length === 4 && values[3] === null, 'Unscored items should sort last');
+    return values.filter((v) => v !== null);
+  };
+  info.order1 = await sort('descending');
+  info.order2 = await sort('ascending');
   check(
-    info.order1.length === 3 &&
-      (info.order1.every((v, i, a) => !i || a[i - 1] >= v) ||
-        info.order1.every((v, i, a) => !i || a[i - 1] <= v)),
+    info.order1.length === 3 && info.order1.every((v, i, a) => !i || a[i - 1] >= v),
     'Not sorted numerically'
   );
   check(String(info.order1) === String(info.order2.slice().reverse()), 'Cannot reverse sort');
+  await clickHeader(doc.querySelector('.virtualized-table-header .cell.title'));
+  check(!header().querySelector('.sort-indicator'), 'Stale score sort arrow');
+  info.widened = await drag(-14);
+  check(info.widened > info.narrow, 'Could not widen the score column');
   const refresh = section.querySelector('.zam-refresh');
   refresh.click();
   check(section.querySelector('.zam-refresh').disabled, 'Refresh did not start');
@@ -225,9 +252,6 @@ async function exercise(win) {
     !section.querySelector('.zam-refresh').disabled && section.querySelector('[data-source]'),
     'Refresh did not finish'
   );
-  const blank = new Zotero.Item('journalArticle');
-  blank.setField('title', 'Test without identifier');
-  await blank.saveTx();
   await win.ZoteroPane.selectItem(blank.id);
   await pause(600);
   info.missing = section.querySelector('.zam-pane')?.textContent;
@@ -243,7 +267,8 @@ async function exercise(win) {
   await plugin.disable();
   await pause(500);
   check(
-    !doc.querySelector('item-pane-sidenav [data-pane*="altmetric"]') &&
+    !doc.getElementById('zotero-altmetric-header-style') &&
+      !doc.querySelector('item-pane-sidenav [data-pane*="altmetric"]') &&
       !Zotero.ItemTreeManager.getCustomColumns().length,
     'Plugin did not clean up'
   );

@@ -1,0 +1,27 @@
+/* Leave the sort chevron and resize handle under Zotero's control. */
+.virtualized-table-header .cell:has(.zam-score-header) {
+  padding-inline: 0;
+}
+
+.virtualized-table-header .zam-score-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 18px;
+}
+
+.virtualized-table-header .zam-score-header::before {
+  content: '';
+  box-sizing: border-box;
+  width: min(14px, 100% - 4px);
+  aspect-ratio: 1;
+  border: 1px solid var(--fill-secondary, GrayText);
+  border-radius: 50%;
+  opacity: 0.8;
+}
+
+.virtualized-table-header .cell:has(.zam-score-header) > .sort-indicator {
+  flex-shrink: 0;
+  margin: 0;
+  margin-inline-end: 2px;
+}

@@ -5,7 +5,7 @@ async function startup(data) {
   await Altmetric.start(data);
 }
 function onMainWindowLoad({ window }) {
-  Altmetric.localize(window);
+  Altmetric.setupWindow(window);
 }
 function onMainWindowUnload() {}
 async function shutdown() {

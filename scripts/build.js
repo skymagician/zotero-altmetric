@@ -8,7 +8,8 @@ const xpi = resolve('dist', 'zotero-altmetric-' + manifest.version + '.xpi');
 mkdirSync('dist', { recursive: true });
 rmSync('build', { recursive: true, force: true });
 mkdirSync('build');
-copyFileSync('manifest.json', 'build/manifest.json');
+const files = ['manifest.json', 'LICENSE', 'NOTICE'];
+for (const file of files) copyFileSync(file, 'build/' + file);
 for (const dir of ['icons', 'locale']) cpSync(dir, 'build/' + dir, { recursive: true });
 // Zotero centers section icons at their intrinsic size, clipping a 64px PNG.
 const logo = readFileSync('icons/altmetric.png').toString('base64');
@@ -30,14 +31,14 @@ await build({
   format: 'iife',
   globalName: 'Altmetric',
   target: 'firefox140',
-  loader: { '.css': 'text', '.png': 'dataurl' },
+  loader: { '.css': 'text' },
   outfile: 'build/bootstrap.js',
   footer: { js: readFileSync('bootstrap.js', 'utf8') },
 });
 rmSync(xpi, { force: true });
 execFileSync(
   'zip',
-  ['-q', '-X', '-r', xpi, 'bootstrap.js', 'manifest.json', 'icons', 'locale', '-x', '*/.DS_Store'],
+  ['-q', '-X', '-r', xpi, 'bootstrap.js', ...files, 'icons', 'locale', '-x', '*/.DS_Store'],
   { cwd: 'build' }
 );
 execFileSync('unzip', ['-tq', xpi]);

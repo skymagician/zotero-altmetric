@@ -20,6 +20,9 @@ for (const pkg of [readJSON('package.json'), lock, lock.packages['']]) {
 
 const artifact = 'dist/zotero-altmetric-' + version + '.xpi';
 assert.deepEqual(JSON.parse(execFileSync('unzip', ['-p', artifact, 'manifest.json'])), manifest);
+for (const file of ['LICENSE', 'NOTICE']) {
+  assert.deepEqual(execFileSync('unzip', ['-p', artifact, file]), readFileSync(file));
+}
 const dir = join('dist', 'v' + version);
 const path = (name) => join(dir, name);
 const sha256 = (name) =>

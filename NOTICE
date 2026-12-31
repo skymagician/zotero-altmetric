@@ -1,0 +1,14 @@
+Altmetric for Zotero
+SPDX-License-Identifier: GPL-3.0-only
+
+You may redistribute and modify the plugin code under version 3 of the
+GNU General Public License as published by the Free Software Foundation.
+This program comes without any warranty. See LICENSE for the full terms.
+
+Source code and build instructions for each version are available under
+the matching release tag at https://github.com/skymagician/zotero-altmetric
+
+Altmetric provides the data and online badges. The color icon comes from
+https://github.com/skymagician/Altmetric-Badge-UserScript
+Third-party marks, artwork and data remain subject to their respective terms.
+This is an independent plugin with no affiliation with Altmetric or Zotero.

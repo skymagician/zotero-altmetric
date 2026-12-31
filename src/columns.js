@@ -12,13 +12,27 @@ export function sortKey(record, name) {
   return value === null ? '' : String(value).padStart(16, '0');
 }
 
-export function columns(pluginID, ui, metrics, logo) {
-  // iconPath opts into Zotero's native icon padding and title. htmlLabel
-  // styles only the header, leaving the full-color pane icon untouched.
-  const scoreHeader = `<img xmlns="http://www.w3.org/1999/xhtml" src="${logo}"
-    alt="Altmetric" title="Altmetric" width="16" height="16" draggable="false"
-    style="display:block;filter:grayscale(1) contrast(.35) brightness(1.16);opacity:.9;
-      mask-image:radial-gradient(circle closest-side,transparent 69%,black 78%)" />`;
+export function columns(pluginID, ui, metrics) {
+  // iconPath suppresses Zotero's sort indicator. Keep a regular column
+  // with a custom label so the native arrow tracks every sort change.
+  const scoreHeader = `<span xmlns="http://www.w3.org/1999/xhtml" class="zam-score-header"
+    role="img" aria-label="Altmetric" title="Altmetric"></span>`;
+
+  // Zotero puts '' first in descending order. A space sorts below even
+  // zero. Read the current direction once per synchronous sort pass.
+  let blankScore;
+  function emptyScoreKey(dataKey) {
+    if (blankScore === undefined) {
+      const view = Zotero.getMainWindow()?.ZoteroPane?.itemsView;
+      blankScore =
+        view?.getSortField?.() === dataKey && view.getSortDirection([dataKey]) === -1 ? ' ' : '';
+      Promise.resolve().then(() => {
+        blankScore = undefined;
+      });
+    }
+    return blankScore;
+  }
+
   function paint(cell, record, name) {
     const n = metric(record, name);
     cell.textContent = n === null ? '' : String(n);
@@ -35,8 +49,9 @@ export function columns(pluginID, ui, metrics, logo) {
     pluginID,
     label,
     dataKey: 'zam-' + name,
+    // The native resizer adds 16px to the minimum of a regular column.
     ...(name === 'score'
-      ? { iconPath: logo, htmlLabel: scoreHeader, width: '32', minWidth: 26 }
+      ? { htmlLabel: scoreHeader, width: '32', minWidth: 26 - 16 }
       : { width: '144', minWidth: 52 }),
     flex: 0,
     staticWidth: true,
@@ -45,8 +60,9 @@ export function columns(pluginID, ui, metrics, logo) {
     columnPickerSubMenu: name !== 'score',
     sortReverse: true,
     zoteroPersist: ['width', 'hidden', 'sortDirection'],
-    dataProvider(item) {
-      return sortKey(metrics.get(identify(item)), name);
+    dataProvider(item, dataKey) {
+      const value = sortKey(metrics.get(identify(item)), name);
+      return !value && name === 'score' && dataKey ? emptyScoreKey(dataKey) : value;
     },
     renderCell(index, data, column, first, doc) {
       const cell = doc.createElementNS('http://www.w3.org/1999/xhtml', 'span');
@@ -62,7 +78,7 @@ export function columns(pluginID, ui, metrics, logo) {
         paint(cell, metrics.get(ref), name);
         cell.dataset.zamItem = String(item.id);
         metrics.request(ref, () => cell.isConnected);
-      } else if (data) cell.textContent = String(Number(data));
+      } else if (data?.trim()) cell.textContent = String(Number(data));
       return cell;
     },
   }));

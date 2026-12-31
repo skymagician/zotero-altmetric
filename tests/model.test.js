@@ -129,22 +129,20 @@ test('column registration and sorting do not start requests', () => {
   }
 });
 
-test('the score column is a resizable icon with a hollow logo and a text label', () => {
-  const url = 'data:image/png;base64,AA==';
-  const [score, ...sources] = columns('test', labels('zh-CN'), {}, url);
+test('the score header keeps the native sort indicator, resizing and accessible name', () => {
+  const [score, ...sources] = columns('test', labels('zh-CN'), {});
   const { document } = parseHTML(score.htmlLabel);
-  const img = document.querySelector('img');
+  const ring = document.querySelector('.zam-score-header');
   assert.equal(score.label, 'Altmetric');
   assert.equal(score.dataKey, 'zam-score');
-  assert.equal(score.iconPath, url);
+  assert.ok(!score.iconPath && !score.iconLabel);
   assert.equal(score.width, '32');
-  assert.equal(score.minWidth, 26);
+  assert.equal(score.minWidth + 16, 26);
+  assert.equal(score.sortReverse, true);
   assert.ok(!score.fixedWidth);
-  assert.equal(img.getAttribute('src'), url);
-  assert.equal(img.alt, score.label);
-  assert.equal(img.closest('[title]').title, score.label);
-  assert.match(img.style.filter, /grayscale\(1\)/);
-  assert.match(img.style.maskImage, /radial-gradient/);
+  assert.equal(ring.getAttribute('aria-label'), score.label);
+  assert.equal(ring.title, score.label);
+  assert.equal(ring.childElementCount, 0);
   assert.ok(sources.every((source) => !source.htmlLabel && !source.iconPath));
 });
 
